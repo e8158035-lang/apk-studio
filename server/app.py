@@ -38,6 +38,12 @@ i.onchange=()=>{if(i.files[0]){t.textContent=i.files[0].name;d.classList.add('ha
 document.getElementById('f').onsubmit=()=>{const b=document.getElementById('b');b.disabled=true;b.textContent='جاري الفك... ممكن ياخد دقايق';setTimeout(()=>{b.disabled=false;b.textContent='طلّع ZIP'},120000)};
 </script></html>"""
 
+REA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rea")
+
+def sh(cmd, timeout=300):
+    r = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
+    return (r.stdout or "") + (r.stderr or "")
+
 def run(cmd, timeout=900):
     subprocess.run(cmd, check=True, timeout=timeout,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -70,15 +76,27 @@ def process():
             apk = pick_apk(xdir)
         proj = os.path.join(work, "project")
         os.makedirs(proj)
-        run(["jadx", "-d", os.path.join(proj, "java_sources"), "--no-res", apk])
+        # REA skill: fingerprint -> decompile (jadx) -> API/endpoint search
+        fp = sh(["bash", REA + "/fingerprint.sh", src], 300)
+        run(["bash", REA + "/decompile.sh", "--deobf", "-o",
+             os.path.join(proj, "decompiled"), src])
+        apis, paths = "", ""
+        for sd in glob.glob(os.path.join(proj, "decompiled", "**", "sources"), recursive=True):
+            apis += sh(["bash", REA + "/find-api-calls.sh", sd, "--all"], 300)
+            paths += sh(["bash", REA + "/find-api-calls.sh", sd, "--paths"], 300)
         run(["java", "-jar", "/opt/apktool.jar", "d", apk, "-f",
              "-o", os.path.join(proj, "apktool_out")])
+        with open(os.path.join(proj, "ANALYSIS.md"), "w", encoding="utf-8") as a:
+            a.write("# App analysis (REA skill)\n\n## Fingerprint\n```\n" + fp +
+                    "\n```\n\n## API calls and URLs\n```\n" + apis[:300000] +
+                    "\n```\n\n## Endpoint-shaped paths\n```\n" + paths[:100000] + "\n```\n")
         with open(os.path.join(proj, "PROMPT.md"), "w", encoding="utf-8") as p:
             p.write("# Task\n\n" + prompt + "\n\n# Project layout\n\n"
-                    "- `java_sources/`: decompiled Java (jadx)\n"
+                    "- `ANALYSIS.md`: framework fingerprint, HTTP stack, API endpoints\n"
+                    "- `decompiled/`: decompiled Java/Kotlin and resources (jadx)\n"
                     "- `apktool_out/`: manifest, resources, smali\n\n"
                     "# Instructions for the AI\n\n"
-                    "Read the project, then carry out the task above. "
+                    "Read ANALYSIS.md first, then the sources, then carry out the task above. "
                     "Output the full modified project.\n")
         out = os.path.join(work, "project.zip")
         shutil.make_archive(out[:-4], "zip", proj)
