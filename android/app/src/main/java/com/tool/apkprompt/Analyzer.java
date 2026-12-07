@@ -208,7 +208,7 @@ public final class Analyzer {
     // ---------- main entry ----------
     /** Returns the package name (or "app") for naming the output. */
     public static String run(File input, String displayName, String prompt, Map<String, byte[]> extra,
-                             OutputStream out, File tmp, Progress prog) throws IOException {
+                             OutputStream out, File tmp, boolean appOnly, Progress prog) throws IOException {
         prog.update("فتح الملف...");
         List<File> apks = new ArrayList<>();
         Map<File, String> apkNames = new LinkedHashMap<>();
@@ -339,6 +339,7 @@ public final class Analyzer {
 
         String pr = "# Task\n\n" + prompt + "\n\n# Project layout\n\n"
                 + "- `ANALYSIS.md`: fingerprint, manifest, libraries, URLs\n"
+                + "- `smali/`: real DEX disassembly (baksmali); `classes.txt`: every class with its method count\n"
                 + "- `extracted/`: all files unpacked from the base APK (" + apkNames.get(base) + ")\n"
                 + (apks.size() > 1 ? "- `splits/`: the other APK files from the bundle\n" : "")
                 + "- `rea-skill/`: the REA skill (SKILL.md + references) for deeper reverse engineering\n\n"
@@ -352,11 +353,26 @@ public final class Analyzer {
         Set<String> written = new HashSet<>();
         try (ZipOutputStream zo = new ZipOutputStream(new BufferedOutputStream(out, 1 << 16))) {
             zo.setLevel(6);
-            putBytes(zo, written, "ANALYSIS.md", a.toString().getBytes(StandardCharsets.UTF_8));
             putBytes(zo, written, "PROMPT.md", pr.getBytes(StandardCharsets.UTF_8));
             if (!scan.urls.isEmpty()) putBytes(zo, written, "urls.txt", String.join("\n", scan.urls).getBytes(StandardCharsets.UTF_8));
             if (xapkManifest != null) putBytes(zo, written, "xapk_manifest.json", xapkManifest);
             for (Map.Entry<String, byte[]> e : extra.entrySet()) putBytes(zo, written, "rea-skill/" + e.getKey(), e.getValue());
+            String prefix = null;
+            if (!m.pkg.equals("?")) {
+                String[] pp = m.pkg.split("\\.");
+                prefix = "L" + (pp.length >= 2 ? pp[0] + "/" + pp[1] + "/" : pp[0] + "/");
+            }
+            SmaliDump.Result sr = SmaliDump.run(base, prefix, appOnly, zo, written, prog);
+            putBytes(zo, written, "classes.txt", sr.inventory.toString().getBytes(StandardCharsets.UTF_8));
+            a.append("\n## DEX disassembly (baksmali, on-device)\n\n- DEX files: ").append(sr.dexFiles)
+                    .append("\n- Classes: ").append(sr.classes).append("\n- smali files written: ").append(sr.smaliWritten)
+                    .append(appOnly ? " (app package only; library classes are listed in classes.txt)" : " (all classes)").append('\n');
+            if (!sr.error.isEmpty()) a.append("- Warnings: ").append(sr.error.replace('\n', ' ')).append('\n');
+            a.append("\n## Retrofit endpoints (").append(sr.endpoints.size()).append(")\n\n");
+            for (String e : sr.endpoints) a.append("- ").append(e).append('\n');
+            a.append("\n## Network-related classes (").append(sr.netClasses.size()).append(")\n\n");
+            for (String e : sr.netClasses) a.append("- ").append(e).append('\n');
+            putBytes(zo, written, "ANALYSIS.md", a.toString().getBytes(StandardCharsets.UTF_8));
             try (ZipFile z = new ZipFile(base)) {
                 int i = 0;
                 for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {

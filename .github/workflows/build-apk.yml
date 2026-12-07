@@ -14,6 +14,12 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - name: Fetch REA toolchain (bundled into the app)
+        run: |
+          d=android/app/src/main/assets/toolchain; mkdir -p $d
+          curl -fL -o $d/jadx-headless-mcp-0.8.0-all.jar https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar
+          echo '4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372  '$d/jadx-headless-mcp-0.8.0-all.jar | sha256sum -c -
+          curl -fL -o $d/apktool_2.9.3.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
       - name: Build
         working-directory: android
         run: gradle assembleDebug --no-daemon
