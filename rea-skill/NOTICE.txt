@@ -1,0 +1,1 @@
+REA skill files from https://github.com/morluto/rea (MIT). Copied unmodified.

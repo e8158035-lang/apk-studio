@@ -50,6 +50,10 @@
                 android:textColor="#FFFFFF" android:visibility="gone" android:stateListAnimator="@null"/>
         </LinearLayout>
 
+        <Button android:id="@+id/reaBtn" android:layout_width="match_parent" android:layout_height="52dp"
+            android:layout_marginTop="16dp" android:background="@drawable/bg_button2"
+            android:text="تحليل كامل بـ REA الحقيقي (على GitHub)" android:textColor="#FFFFFF" android:stateListAnimator="@null"/>
+
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:gravity="center" android:textColor="#6E79AB" android:textSize="12sp"
             android:text="التحليل بيتم بالكامل على جهازك، مفيش رفع لأي سيرفر.\nللتطبيقات اللي تملكها أو عندك إذن بتحليلها."/>

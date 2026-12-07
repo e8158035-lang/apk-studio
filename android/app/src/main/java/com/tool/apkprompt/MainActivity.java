@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
             i.putExtra(Intent.EXTRA_TITLE, stripExt(inName) + "-project.zip");
             startActivityForResult(i, REQ_SAVE);
         });
+        findViewById(R.id.reaBtn).setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/e8158035-lang/apk-studio/actions/workflows/rea-analyze.yml"))));
         shareBtn.setOnClickListener(v -> {
             if (savedUri == null) return;
             Intent s = new Intent(Intent.ACTION_SEND);
