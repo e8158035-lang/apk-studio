@@ -6,12 +6,9 @@ android {
         applicationId "com.tool.apkprompt"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
-        def url = System.getenv("SERVER_URL") ?: "https://example.com"
-        buildConfigField "String", "SERVER_URL", "\"${url}\""
+        versionCode 2
+        versionName "2.0"
     }
-    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

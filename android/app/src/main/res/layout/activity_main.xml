@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_screen" android:fillViewport="true"
+    android:layoutDirection="rtl">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="16dp">
+            <ImageView android:layout_width="60dp" android:layout_height="60dp" android:src="@mipmap/ic_launcher"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginStart="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="APK Studio" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="تحليل APK / XAPK بمنهج REA — على جهازك" android:textColor="#8B96C9" android:textSize="13sp"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@drawable/bg_card"
+            android:padding="16dp" android:layout_marginTop="22dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="١ · الملف" android:textColor="#8B96C9" android:textSize="13sp"/>
+            <TextView android:id="@+id/fileText" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:background="@drawable/bg_drop" android:padding="22dp"
+                android:gravity="center" android:text="اضغط لاختيار ملف APK أو XAPK"
+                android:textColor="#C9D1FF" android:textSize="15sp" android:clickable="true" android:focusable="true"/>
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="٢ · البرومت" android:textColor="#8B96C9" android:textSize="13sp" android:layout_marginTop="16dp"/>
+            <EditText android:id="@+id/promptInput" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:background="@drawable/bg_input" android:padding="14dp"
+                android:minLines="6" android:gravity="top|start" android:inputType="textMultiLine"
+                android:hint="اكتب اللي عايز الـ AI يعمله في المشروع" android:textColorHint="#5D688F"
+                android:textColor="#FFFFFF" android:textSize="15sp"/>
+
+            <Button android:id="@+id/runBtn" android:layout_width="match_parent" android:layout_height="54dp"
+                android:layout_marginTop="18dp" android:background="@drawable/bg_button" android:text="حلّل وطلّع ZIP"
+                android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" android:stateListAnimator="@null"/>
+
+            <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:indeterminate="true" android:layout_marginTop="14dp" android:visibility="gone"/>
+            <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:textColor="#C9D1FF" android:textSize="14sp" android:visibility="gone"/>
+            <Button android:id="@+id/shareBtn" android:layout_width="match_parent" android:layout_height="48dp"
+                android:layout_marginTop="12dp" android:background="@drawable/bg_button2" android:text="مشاركة الـ ZIP"
+                android:textColor="#FFFFFF" android:visibility="gone" android:stateListAnimator="@null"/>
+        </LinearLayout>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:gravity="center" android:textColor="#6E79AB" android:textSize="12sp"
+            android:text="التحليل بيتم بالكامل على جهازك، مفيش رفع لأي سيرفر.\nللتطبيقات اللي تملكها أو عندك إذن بتحليلها."/>
+    </LinearLayout>
+</ScrollView>
