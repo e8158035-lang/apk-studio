@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -239,9 +241,9 @@ public class MainActivity extends Activity {
                 loadAssets("rea-skill", "", extra);
                 String pkg;
                 try (OutputStream os = getContentResolver().openOutputStream(outUri)) {
-                    pkg = Analyzer.run(input, name, prompt, extra, os, tmp, only, this::setStatus);
+                    pkg = Analyzer.run(input, name, prompt, extra, os, tmp, only, MainActivity::sampleColors, this::setStatus);
                 }
-                runOnUiThread(() -> done(outUri, "✔ تم! الـ ZIP اتحفظ (" + pkg + ").\nفيه: ANALYSIS.md ، PROMPT.md ، smali/ ، extracted/ ، rea-skill/"));
+                runOnUiThread(() -> done(outUri, "✔ تم! الـ ZIP اتحفظ (" + pkg + ").\nفيه: FULL_PROMPT.md (البرومت الكامل) ، ANALYSIS.md ، smali/ ، extracted/ ، rea-skill/"));
             } catch (Throwable t) {
                 runOnUiThread(() -> fail(t));
             } finally {
@@ -320,6 +322,30 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) { }
         return "app.apk";
+    }
+
+    private static List<String> sampleColors(byte[] data) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = 8;
+        Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (bm == null) return null;
+        Map<Integer, Integer> h = new HashMap<>();
+        int w = bm.getWidth(), ht = bm.getHeight(), sx = Math.max(1, w / 40), sy = Math.max(1, ht / 40);
+        for (int y = 0; y < ht; y += sy) for (int x = 0; x < w; x += sx) {
+            int c = bm.getPixel(x, y);
+            if ((c >>> 24) < 128) continue;
+            int k = (((c >> 20) & 0xF) << 8) | (((c >> 12) & 0xF) << 4) | ((c >> 4) & 0xF);
+            h.merge(k, 1, Integer::sum);
+        }
+        bm.recycle();
+        List<Map.Entry<Integer, Integer>> es = new ArrayList<>(h.entrySet());
+        Collections.sort(es, (a, b) -> b.getValue() - a.getValue());
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, es.size()); i++) {
+            int k = es.get(i).getKey();
+            out.add(String.format("#%02X%02X%02X", ((k >> 8) & 0xF) * 17, ((k >> 4) & 0xF) * 17, (k & 0xF) * 17));
+        }
+        return out;
     }
 
     private static String stripExt(String n) { int i = n.lastIndexOf('.'); return i > 0 ? n.substring(0, i) : n; }

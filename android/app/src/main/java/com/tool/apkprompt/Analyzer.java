@@ -10,10 +10,11 @@ import java.util.zip.*;
 /** On-device APK/XAPK analysis (fingerprint, manifest, SDKs, URLs) and ZIP packaging. Pure Java. */
 public final class Analyzer {
     public interface Progress { void update(String msg); }
+    public interface Sampler { List<String> topColors(byte[] image); }
 
     // ---------- Manifest (binary XML) ----------
     static final class Manifest {
-        String pkg = "?", versionName = "?", versionCode = "?", minSdk = "?", targetSdk = "?", launcher = "?";
+        String appLabel = "", pkg = "?", versionName = "?", versionCode = "?", minSdk = "?", targetSdk = "?", launcher = "?";
         boolean debuggable, cleartext, allowBackup = true;
         List<String> perms = new ArrayList<>(), activities = new ArrayList<>(), services = new ArrayList<>(),
                 receivers = new ArrayList<>(), providers = new ArrayList<>();
@@ -93,6 +94,7 @@ public final class Analyzer {
                             m.debuggable = "true".equals(at.get("debuggable"));
                             m.cleartext = "true".equals(at.get("usesCleartextTraffic"));
                             m.allowBackup = !"false".equals(at.get("allowBackup"));
+                            m.appLabel = at.getOrDefault("label", "");
                             break;
                         case "activity": case "activity-alias": case "service": case "receiver": case "provider":
                             if (name != null) {
@@ -208,7 +210,7 @@ public final class Analyzer {
     // ---------- main entry ----------
     /** Returns the package name (or "app") for naming the output. */
     public static String run(File input, String displayName, String prompt, Map<String, byte[]> extra,
-                             OutputStream out, File tmp, boolean appOnly, Progress prog) throws IOException {
+                             OutputStream out, File tmp, boolean appOnly, Sampler sampler, Progress prog) throws IOException {
         prog.update("فتح الملف...");
         List<File> apks = new ArrayList<>();
         Map<File, String> apkNames = new LinkedHashMap<>();
@@ -338,6 +340,7 @@ public final class Analyzer {
         a.append("\n## Limits\n\nThis is a static, on-device summary (no decompiled Java). For decompiled sources and call flows, use REA or jadx on the files in extracted/.\n");
 
         String pr = "# Task\n\n" + prompt + "\n\n# Project layout\n\n"
+                + "- `FULL_PROMPT.md`: long detailed prompt to build a similar ORIGINAL app (screens, UI, colors, text, features)\n"
                 + "- `ANALYSIS.md`: fingerprint, manifest, libraries, URLs\n"
                 + "- `smali/`: real DEX disassembly (baksmali); `classes.txt`: every class with its method count\n"
                 + "- `extracted/`: all files unpacked from the base APK (" + apkNames.get(base) + ")\n"
@@ -372,6 +375,78 @@ public final class Analyzer {
             for (String e : sr.endpoints) a.append("- ").append(e).append('\n');
             a.append("\n## Network-related classes (").append(sr.netClasses.size()).append(")\n\n");
             for (String e : sr.netClasses) a.append("- ").append(e).append('\n');
+            prog.update("بناء البرومت الكامل...");
+            SpecBuilder sp = new SpecBuilder();
+            sp.pkg = m.pkg; sp.version = m.versionName; sp.framework = fw; sp.launcher = m.launcher;
+            sp.minSdk = m.minSdk; sp.targetSdk = m.targetSdk; sp.userPrompt = prompt;
+            sp.perms = m.perms; sp.activities = m.activities; sp.services = m.services; sp.receivers = m.receivers;
+            for (String s2 : scan.markers) sp.libs.add(s2.replace("|", ": "));
+            sp.urls.addAll(scan.urls); sp.endpoints.addAll(sr.endpoints);
+            for (Map.Entry<String, Long> e : soLibs.entrySet()) sp.nativeLibs.add(e.getKey());
+            Arsc arsc = new Arsc();
+            try (ZipFile z = new ZipFile(base)) {
+                ZipEntry re = z.getEntry("resources.arsc");
+                if (re != null) arsc = Arsc.parse(readAll(z.getInputStream(re)));
+                String nm = null;
+                if (xapkManifest != null) {
+                    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("\"name\"\\s*:\\s*\"([^\"]+)\"").matcher(new String(xapkManifest, StandardCharsets.UTF_8));
+                    if (mm.find()) nm = mm.group(1);
+                }
+                if (nm == null && !m.appLabel.isEmpty()) nm = arsc.resolveName(m.appLabel);
+                sp.name = nm != null ? nm : m.pkg;
+                List<Arsc.Entry> es = new ArrayList<>(arsc.byId.values());
+                Collections.sort(es, (x, y) -> Integer.compare(x.id, y.id));
+                int lay = 0;
+                for (Arsc.Entry e : es) {
+                    if (e.type.equals("color") && Arsc.isColor(e.dataType) && sp.colors.size() < 150 && !e.name.matches("(abc_|androidx|bright_|browser_actions|button_material|call_notification|common_google|design_|dim_foreground|error_color|foreground_material|highlighted_text|material_|mtrl_|m3_|notification_|primary_.*material|ripple_material|secondary_text|switch_thumb|tooltip|background_floating|background_material|accent_material|gnt_|exo_|ucrop|vector_tint|google_|firebase_|gcm_|fcm_|offline_|native_|not_set|notifications_permission|status_bar|fallback_|search_menu|navigation_menu|character_counter|icon_content|password_toggle|appbar_|bottom_sheet|side_sheet|default_popup|summary_collapsed|v7_|facebook_|expand_button|copy|com\\.google).*")) sp.colors.put(e.name, Arsc.color(e.dataType, e.data));
+                    else if (e.type.equals("string") && e.str != null && sp.strings.size() < 400 && !e.name.matches("(abc_|androidx|bright_|browser_actions|button_material|call_notification|common_google|design_|dim_foreground|error_color|foreground_material|highlighted_text|material_|mtrl_|m3_|notification_|primary_.*material|ripple_material|secondary_text|switch_thumb|tooltip|background_floating|background_material|accent_material|gnt_|exo_|ucrop|vector_tint|google_|firebase_|gcm_|fcm_|offline_|native_|not_set|notifications_permission|status_bar|fallback_|search_menu|navigation_menu|character_counter|icon_content|password_toggle|appbar_|bottom_sheet|side_sheet|default_popup|summary_collapsed|v7_|facebook_|expand_button|copy|com\\.google).*") && e.str.length() < 200)
+                        sp.strings.put(e.name, e.str);
+                    else if (e.type.equals("layout") && e.str != null && e.str.endsWith(".xml") && lay < 60 && !e.name.matches("(abc_|mtrl_|material_|design_|notification_|m3_|exo_|support_|select_dialog|ucrop|fragment_|custom_dialog|expand_button|preference|image_frame|browser_actions).*")) {
+                        ZipEntry le = z.getEntry(e.str);
+                        if (le != null) { sp.layouts.put(e.name, UiDump.outline(readAll(z.getInputStream(le)), arsc, 220)); lay++; }
+                    }
+                }
+                // asset inventory
+                for (String n : names) {
+                    String l = n.toLowerCase(Locale.ROOT);
+                    if (!(l.startsWith("assets/") || l.startsWith("res/"))) continue;
+                    int dot = l.lastIndexOf('.');
+                    String ext = dot > 0 ? l.substring(dot + 1) : "other";
+                    if (ext.equals("xml") && l.startsWith("res/")) ext = "res xml";
+                    sp.assetCounts.merge(ext, 1, Integer::sum);
+                    if ((l.endsWith(".ttf") || l.endsWith(".otf")) && sp.fonts.size() < 20) sp.fonts.add(n);
+                    if (l.startsWith("assets/") && sp.assetSamples.size() < 80 && !l.endsWith(".dex")) sp.assetSamples.add(n);
+                }
+                // colors sampled from a few images
+                if (sampler != null) {
+                    List<ZipEntry> imgs = new ArrayList<>();
+                    for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                        ZipEntry en = e.nextElement(); String l = en.getName().toLowerCase(Locale.ROOT);
+                        if ((l.startsWith("assets/") || l.startsWith("res/")) && l.matches(".*\\.(png|webp|jpg|jpeg)$") && en.getSize() > 0 && en.getSize() < 3_000_000) imgs.add(en);
+                    }
+                    Collections.sort(imgs, (x, y) -> Boolean.compare(y.getName().contains("launcher") || y.getName().contains("icon"), x.getName().contains("launcher") || x.getName().contains("icon")) != 0
+                            ? Boolean.compare(y.getName().contains("launcher") || y.getName().contains("icon"), x.getName().contains("launcher") || x.getName().contains("icon"))
+                            : Long.compare(y.getSize(), x.getSize()));
+                    for (int i = 0; i < Math.min(8, imgs.size()); i++) {
+                        try (InputStream is = z.getInputStream(imgs.get(i))) {
+                            List<String> cs = sampler.topColors(readAll(is));
+                            if (cs != null && !cs.isEmpty()) sp.imageColors.put(imgs.get(i).getName(), cs);
+                        } catch (Exception ignored) { }
+                    }
+                }
+            }
+            if (fw.equals("Flutter")) {
+                for (File f : apks) try (ZipFile z = new ZipFile(f)) {
+                    for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                        ZipEntry en = e.nextElement();
+                        if (en.getName().endsWith("libapp.so") && sp.dartStrings.isEmpty()) {
+                            prog.update("استخراج نصوص Flutter...");
+                            try (InputStream is = z.getInputStream(en)) { sp.dartStrings = UiDump.dartStrings(is, 500); }
+                        }
+                    }
+                }
+            }
+            putBytes(zo, written, "FULL_PROMPT.md", sp.build().getBytes(StandardCharsets.UTF_8));
             putBytes(zo, written, "ANALYSIS.md", a.toString().getBytes(StandardCharsets.UTF_8));
             try (ZipFile z = new ZipFile(base)) {
                 int i = 0;
